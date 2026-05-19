@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Security Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: monospace; background: #0d1117; color: #c9d1d9; padding: 2rem; }
+        h1 { color: #58a6ff; margin-bottom: 2rem; font-size: 1.5rem; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+        .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 1.25rem; }
+        .card h2 { color: #58a6ff; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 1rem; }
+        .stat { font-size: 2rem; font-weight: bold; color: #3fb950; }
+        .stat.warn { color: #d29922; }
+        .stat.danger { color: #f85149; }
+        .label { font-size: 0.75rem; color: #8b949e; margin-top: 4px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        th { text-align: left; color: #8b949e; padding: 6px 0; border-bottom: 1px solid #30363d; }
+        td { padding: 5px 0; border-bottom: 1px solid #21262d; }
+        .port-list { display: flex; flex-wrap: wrap; gap: 8px; }
+        .port { background: #1f2937; border: 1px solid #374151; border-radius: 4px; padding: 3px 10px; font-size: 0.8rem; color: #f85149; }
+        .refresh { margin-bottom: 1.5rem; }
+        button { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-family: monospace; }
+        button:hover { background: #30363d; }
+    </style>
+</head>
+<body>
+    <h1>⚡ Security Audit Dashboard</h1>
+    <div class="refresh">
+        <button onclick="loadAll()">↻ Refresh</button>
+        <span id="lastUpdated" style="margin-left:1rem;font-size:0.8rem;color:#8b949e;"></span>
+    </div>
+    <div class="grid">
+        <div class="card">
+            <h2>System Health</h2>
+            <div id="systemStats">Loading...</div>
+        </div>
+        <div class="card">
+            <h2>Open Ports (scanning...)</h2>
+            <div id="portList">Scanning ports 1-1024...</div>
+        </div>
+        <div class="card" style="grid-column: span 2;">
+            <h2>Top Processes by CPU</h2>
+            <table>
+                <thead><tr><th>PID</th><th>Name</th><th>CPU%</th><th>MEM%</th></tr></thead>
+                <tbody id="procTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function getStatClass(val) {
+            if (val > 80) return 'danger';
+            if (val > 60) return 'warn';
+            return '';
+        }
+
+        async function loadSystem() {
+            const res = await fetch('/api/system');
+            const data = await res.json();
+            document.getElementById('systemStats').innerHTML = `
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-top:0.5rem">
+                    <div><div class="stat ${getStatClass(data.cpu)}">${data.cpu}%</div><div class="label">CPU</div></div>
+                    <div><div class="stat ${getStatClass(data.memory)}">${data.memory}%</div><div class="label">Memory</div></div>
+                    <div><div class="stat ${getStatClass(data.disk)}">${data.disk}%</div><div class="label">Disk</div></div>
+                </div>`;
+        }
+
+        async function loadPorts() {
+            const res = await fetch('/api/ports');
+            const data = await res.json();
+            const list = data.map(p => `<span class="port">${p}</span>`).join('');
+            document.getElementById('portList').innerHTML = `<div class="port-list">${list || 'No open ports found'}</div>`;
+        }
+
+        async function loadProcesses() {
+            const res = await fetch('/api/processes');
+            const data = await res.json();
+            document.getElementById('procTable').innerHTML = data.map(p => `
+                <tr>
+                    <td>${p.pid}</td>
+                    <td>${p.name}</td>
+                    <td>${p.cpu_percent.toFixed(1)}%</td>
+                    <td>${p.memory_percent.toFixed(1)}%</td>
+                </tr>`).join('');
+        }
+
+        function loadAll() {
+            loadSystem();
+            loadProcesses();
+            loadPorts();
+            document.getElementById('lastUpdated').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+        }
+
+        loadAll();
+    </script>
+</body>
+</html>
